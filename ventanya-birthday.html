@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Surprise Ulang Tahun Ventanya!</title>
+  <meta name="description" content="Selamat Ulang Tahun Ventanya Cahyana Aliestyo Purniawan! 🎉" />
+  <meta property="og:title" content="Surprise Ulang Tahun Ventanya!" />
+  <meta property="og:description" content="Ada sesuatu yang spesial untukmu hari ini 🎂" />
+
+  <!-- FONT PRECONNECT — FIX #5 (gstatic added) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!--
+    Cinzel Decorative → hero/display headings  (celestial, royal)
+    Cinzel            → sub-headings, labels   (elegant serif)
+    Lato              → body, UI copy          (clean, readable)
+  -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600;700&family=Lato:ital,wght@0,300;0,400;0,700;1,300&display=swap" rel="stylesheet" />
+
+  <!-- GSAP (ScrollTrigger removed — not needed) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <!-- canvas-confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <style>
+/* ═══════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  font-family: 'Lato', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: #EDE8FF;
+}
+
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+   Single-colour world: deep twilight purple
+   Only accent = antique gold
+═══════════════════════════════════════════════ */
+:root {
+  --bg:       #060118;      /* deepest midnight indigo */
+  --bg-mid:   #110835;      /* core twilight */
+  --accent:   #C8A84B;      /* antique gold */
+  --accent-l: #F0D080;      /* light gold */
+  --text:     #EDE8FF;      /* lavender-white */
+  --text-d:   rgba(237,232,255,.55);
+  --gb:       rgba(255,255,255,.042);   /* glass bg */
+  --gbd:      rgba(200,168,75,.22);     /* glass border */
+}
+
+/* ═══════════════════════════════════════════════
+   BACKGROUND — one purple world, depth via radial
+═══════════════════════════════════════════════ */
+#sky {
+  position: fixed; inset: 0; z-index: 1;
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 85%,  #2E1672 0%,  transparent 68%),
+    radial-gradient(ellipse 110% 55% at 50% 100%, #19094A 0%,  transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-mid) 55%, #180947 100%);
+}
+
+/* ═══════════════════════════════════════════════
+   STAR CANVAS — FIX #1: z-index 2 (above sky z-index 1)
+═══════════════════════════════════════════════ */
+#starCanvas {
+  position: fixed; inset: 0; z-index: 2;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════
+   CLOUDS — FIX #3: translateX uses vw (not element %)
+═══════════════════════════════════════════════ */
+.cloud-layer {
+  position: fixed; inset: 0; z-index: 3;
+  pointer-events: none; overflow: hidden;
+}
+.cloud {
+  position: absolute;
+  border-radius: 50vw;
+  background: rgba(80,50,150,.11);
+  filter: blur(30px);
+  animation: driftCloud linear infinite;
+  will-change: transform;
+}
+@keyframes driftCloud {
+  from { transform: translateX(-110vw); }   /* FIX #3 */
+  to   { transform: translateX( 110vw); }
+}
+
+/* ═══════════════════════════════════════════════
+   ORNAMENTS
+═══════════════════════════════════════════════ */
+.ornament-layer {
+  position: fixed; inset: 0; z-index: 4;
+  pointer-events: none; overflow: hidden;
+}
+.orb {
+  position: absolute;
+  animation: floatOrb ease-in-out infinite alternate;
+  will-change: transform;
+  user-select: none;
+}
+@keyframes floatOrb {
+  from { transform: translateY(0px)   rotate(-6deg); }
+  to   { transform: translateY(-22px) rotate( 6deg); }
+}
+
+/* ═══════════════════════════════════════════════
+   SLIDES
+═══════════════════════════════════════════════ */
+#slides {
+  position: relative; z-index: 10;
+  width: 100%; height: 100vh;
+}
+.slide {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: clamp(1rem, 4vw, 2rem);
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active { pointer-events: all; }
+
+/* Slide 4 — scrollable on small screens */
+#s4 {
+  overflow-y: auto; overflow-x: hidden;
+  justify-content: flex-start;
+  padding-top:    clamp(1.5rem, 5vh, 3rem);
+  padding-bottom: 4rem;
+}
+#s4::-webkit-scrollbar { width: 3px; }
+#s4::-webkit-scrollbar-thumb {
+  background: rgba(200,168,75,.35);
+  border-radius: 2px;
+}
+
+/* ═══════════════════════════════════════════════
+   PROGRESS BAR — no CSS transition (JS RAF owns it)
+═══════════════════════════════════════════════ */
+#progress {
+  position: fixed; top: 0; left: 0; z-index: 200;
+  height: 2px; width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-l));
+  box-shadow: 0 0 8px var(--accent);
+}
+
+/* ═══════════════════════════════════════════════
+   DOT INDICATORS
+═══════════════════════════════════════════════ */
+#dots {
+  position: fixed; bottom: 1.1rem; left: 50%;
+  transform: translateX(-50%);
+  z-index: 200; display: flex; gap: .55rem;
+}
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: rgba(237,232,255,.22);
+  border: 1px solid rgba(200,168,75,.28);
+  transition: background .3s, transform .3s, border-color .3s;
+  cursor: pointer;
+}
+.dot.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.5);
+}
+
+/* ═══════════════════════════════════════════════
+   SKIP BUTTON
+═══════════════════════════════════════════════ */
+#skipHint {
+  position: fixed; bottom: 2.8rem; right: 1.2rem;
+  z-index: 200;
+}
+
+/* ═══════════════════════════════════════════════
+   GLASS CARD
+═══════════════════════════════════════════════ */
+.glass {
+  background: var(--gb);
+  border: 1px solid var(--gbd);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-radius: 28px;
+  padding: clamp(1.5rem, 5vw, 2.8rem);
+  box-shadow:
+    0 14px 70px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(200,168,75,.12),
+    0 0 0 1px rgba(255,255,255,.025);
+  max-width: 650px; width: 100%;
+}
+
+/* ═══════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════ */
+.btn {
+  display: inline-flex; align-items: center;
+  justify-content: center; gap: .4em;
+  padding: .7rem 2rem;
+  border-radius: 50px; border: none; cursor: pointer;
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: clamp(.78rem, 2vw, .9rem);
+  letter-spacing: .08em;
+  text-decoration: none;
+  transition:
+    transform .22s cubic-bezier(.175,.885,.32,1.275),
+    box-shadow .22s ease;
+}
+.btn:hover  { transform: translateY(-3px) scale(1.05); }
+.btn:active { transform: scale(.96); }
+
+.btn-gold {
+  background: linear-gradient(135deg, #C8A84B, #F0D080, #C8A84B);
+  background-size: 200% auto;
+  color: #060118; font-weight: 700;
+  box-shadow: 0 4px 24px rgba(200,168,75,.45);
+  animation: shimmer 3s linear infinite;
+}
+@keyframes shimmer { to { background-position: 200% center; } }
+
+.btn-ghost {
+  background: rgba(237,232,255,.06);
+  border: 1px solid rgba(200,168,75,.38);
+  color: var(--accent-l);
+  font-size: .8rem; padding: .5rem 1.2rem;
+}
+.btn-wa { background: #1DA851; color: #fff; box-shadow: 0 4px 16px rgba(29,168,81,.4); }
+.btn-tg { background: #2991C8; color: #fff; box-shadow: 0 4px 16px rgba(41,145,200,.4); }
+
+/* ═══════════════════════════════════════════════
+   SLIDE 1
+═══════════════════════════════════════════════ */
+#s1 { text-align: center; }
+.s1-emoji { font-size: clamp(3rem,10vw,5.5rem); display: block; margin-bottom: 1.2rem; }
+.s1-main  {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1.3rem,4.2vw,2.2rem);
+  color: var(--text); line-height: 1.5; margin-bottom: .8rem;
+}
+.s1-sub   {
+  font-family: 'Lato', sans-serif; font-weight: 300;
+  font-size: clamp(.9rem,2.5vw,1.05rem);
+  color: var(--text-d); margin-bottom: 2rem;
+}
+
+/* ═══════════════════════════════════════════════
+   SLIDE 2
+═══════════════════════════════════════════════ */
+#s2 { text-align: center; }
+.s2-title {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1rem,3.2vw,1.55rem);
+  color: var(--accent-l);
+  text-shadow: 0 0 28px rgba(200,168,75,.5);
+  margin-bottom: 1.5rem; letter-spacing: .04em;
+}
+.cal-wrap   { border-radius: 16px; overflow: hidden; }
+.cal-header {
+  background: rgba(30,12,80,.9);
+  border-bottom: 1px solid var(--gbd);
+  padding: .85rem 1.2rem;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.cal-month {
+  font-family: 'Cinzel', serif; font-weight: 700;
+  color: var(--accent-l); font-size: 1.1rem; letter-spacing: .1em;
+}
+.cal-year {
+  font-family: 'Lato', sans-serif; font-weight: 700;
+  color: var(--text-d); font-size: .95rem;
+}
+.cal-grid {
+  display: grid; grid-template-columns: repeat(7,1fr);
+  gap: 3px; padding: .7rem;
+  background: rgba(6,1,24,.72);
+}
+.cal-dn {
+  text-align: center; font-family: 'Cinzel', serif;
+  font-size: .58rem; letter-spacing: .08em;
+  color: rgba(200,168,75,.45); padding: .25rem 0;
+  text-transform: uppercase;
+}
+.cal-d {
+  text-align: center;
+  padding: clamp(.32rem,1.2vw,.48rem) .1rem;
+  border-radius: 7px;
+  font-family: 'Lato', sans-serif;
+  font-size: clamp(.7rem,2vw,.87rem);
+  color: rgba(237,232,255,.58); font-weight: 400;
+}
+.cal-d.empty { background: transparent; }
+.cal-d.special {
+  background: linear-gradient(135deg,#C8A84B,#F0D080,#C8A84B);
+  color: #060118; font-weight: 900;
+  font-family: 'Cinzel', serif;
+  border-radius: 10px;
+  transform-origin: center center;  /* FIX #7 */
+  box-shadow: 0 0 22px rgba(200,168,75,.75), 0 0 55px rgba(200,168,75,.3);
+  animation: pulseGold 2s ease-in-out infinite;
+  position: relative;
+}
+@keyframes pulseGold {
+  0%,100% { box-shadow: 0 0 22px rgba(200,168,75,.75), 0 0 55px rgba(200,168,75,.3); }
+  50%      { box-shadow: 0 0 34px rgba(200,168,75,1),   0 0 85px rgba(200,168,75,.55); }
+}
+.s-icon {
+  position: absolute; top: -1.55rem; left: 50%;
+  transform: translateX(-50%);
+  font-size: .95rem; pointer-events: none;
+  animation: bounceIcon .9s ease-in-out infinite alternate;
+}
+@keyframes bounceIcon {
+  from { transform: translateX(-50%) translateY(0); }
+  to   { transform: translateX(-50%) translateY(-5px); }
+}
+
+/* ═══════════════════════════════════════════════
+   SLIDE 3
+═══════════════════════════════════════════════ */
+#s3 { text-align: center; }
+.s3-eye {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(.62rem,1.8vw,.8rem);
+  letter-spacing: .32em; color: var(--accent);
+  text-transform: uppercase; margin-bottom: 1rem;
+}
+.s3-name {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1.3rem,4.2vw,2.4rem);
+  color: var(--text); line-height: 1.3;
+  margin-bottom: .6rem;
+  text-shadow: 0 0 40px rgba(200,168,75,.38);
+}
+.s3-emoji { font-size: clamp(2.5rem,8vw,4rem); display: block; margin: .8rem 0; }
+.s3-sub   {
+  font-family: 'Lato', sans-serif; font-weight: 300;
+  color: var(--text-d);
+  font-size: clamp(.88rem,2.5vw,1rem); margin-bottom: 1.8rem;
+}
+#s3Btn { opacity: 0; }  /* revealed by GSAP */
+
+/* ═══════════════════════════════════════════════
+   SLIDE 4
+═══════════════════════════════════════════════ */
+#s4 { text-align: center; }
+#s4 .glass { margin: auto; }
+
+.s4-hl {
+  font-family: 'Cinzel Decorative', serif;
+  font-size: clamp(1.35rem,4.2vw,2.3rem);
+  background: linear-gradient(120deg,var(--accent),var(--accent-l),var(--accent));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3s linear infinite;
+  margin-bottom: .35rem;
+}
+.s4-nm {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(.82rem,2.2vw,1.1rem);
+  letter-spacing: .07em;
+  color: var(--text-d); margin-bottom: 1.3rem;
+}
+.s4-msg {
+  font-family: 'Lato', sans-serif; font-weight: 300;
+  font-size: clamp(.9rem,2.4vw,1.03rem);
+  color: var(--text-d); line-height: 1.85; margin-bottom: 1.2rem;
+}
+.divider {
+  width: 56px; height: 1px; margin: 1.1rem auto;
+  background: linear-gradient(90deg,transparent,var(--accent),transparent);
+}
+.star-field {
+  display: flex; gap: .55rem;
+  justify-content: center; flex-wrap: wrap;
+  margin: .6rem 0 .3rem;
+}
+.star-btn {
+  font-size: 1.65rem; cursor: pointer;
+  background: rgba(200,168,75,.07);
+  border: 1px solid rgba(200,168,75,.2);
+  border-radius: 12px; padding: .38rem .45rem;
+  transition:
+    transform .25s cubic-bezier(.175,.885,.32,1.275),
+    background .2s, border-color .2s;
+}
+.star-btn:hover {
+  transform: scale(1.3) rotate(15deg);
+  background: rgba(200,168,75,.18);
+  border-color: rgba(200,168,75,.5);
+}
+.star-hint {
+  font-family: 'Lato', sans-serif; font-weight: 300;
+  font-size: .74rem; color: rgba(200,168,75,.42);
+  margin: 0 0 1.1rem;
+}
+.cake-row {
+  display: flex; gap: .7rem;
+  justify-content: center; flex-wrap: wrap;
+  margin-bottom: 1.4rem;
+}
+.cake-btn {
+  font-size: 1.9rem; cursor: pointer;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(200,168,75,.16);
+  border-radius: 14px; padding: .48rem;
+  transition:
+    transform .25s cubic-bezier(.175,.885,.32,1.275), background .2s;
+}
+.cake-btn:hover {
+  transform: scale(1.22) translateY(-6px) rotate(-8deg);
+  background: rgba(200,168,75,.11);
+}
+.share-row {
+  display: flex; gap: .7rem;
+  justify-content: center; flex-wrap: wrap;
+}
+.share-row .btn { font-size: .82rem; padding: .62rem 1.45rem; }
+
+/* ═══════════════════════════════════════════════
+   WISH POPUP
+═══════════════════════════════════════════════ */
+#wishPopup {
+  position: fixed; inset: 0; z-index: 500;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(6,1,24,.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 1.5rem;
+}
+#wishPopup.open { display: flex; }
+.wish-card {
+  background: linear-gradient(145deg,#0A0220,#1C0A4A);
+  border: 1px solid rgba(200,168,75,.42);
+  border-radius: 24px; padding: 2.2rem;
+  max-width: 400px; width: 100%;
+  text-align: center; position: relative;
+  box-shadow: 0 0 80px rgba(200,168,75,.2), 0 20px 60px rgba(0,0,0,.65);
+  animation: popIn .4s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes popIn {
+  from { transform: scale(.6) translateY(20px); opacity: 0; }
+  to   { transform: scale(1)  translateY(0);    opacity: 1; }
+}
+.wish-card h3 {
+  font-family: 'Cinzel Decorative', serif;
+  color: var(--accent-l); margin-bottom: 1rem; font-size: 1.25rem;
+}
+.wish-card p  {
+  font-family: 'Lato', sans-serif; font-weight: 300;
+  color: var(--text-d); line-height: 1.75; font-size: .97rem;
+}
+.wish-close {
+  position: absolute; top: .9rem; right: 1.1rem;
+  font-size: 1.2rem; cursor: pointer;
+  color: var(--text-d); background: none; border: none;
+  font-family: 'Lato', sans-serif;
+  transition: color .2s;
+}
+.wish-close:hover { color: var(--accent-l); }
+
+/* ═══════════════════════════════════════════════
+   GLITTER PARTICLES
+   FIX #4: direction via CSS custom props (--gx/--gy)
+   @keyframes transform has NO inline transform conflict
+═══════════════════════════════════════════════ */
+.glitter {
+  position: fixed; pointer-events: none; z-index: 400;
+  border-radius: 50%;
+  animation: glitterBurst 1s ease-out forwards;
+}
+@keyframes glitterBurst {
+  0%   { opacity: 1;   transform: translate(0, 0)                                scale(1); }
+  60%  { opacity: .85; transform: translate(var(--gx), var(--gy))               scale(.8); }
+  100% { opacity: 0;   transform: translate(calc(var(--gx)*1.5), calc(var(--gy)*1.5 + 38px)) scale(0); }
+}
+
+/* ═══════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════ */
+@media (max-width: 480px) {
+  .s-icon  { display: none; }
+  .cal-grid { gap: 2px; padding: .45rem; }
+  .wish-card { padding: 1.5rem 1.1rem; }
+  .s4-hl { font-size: clamp(1.15rem,5.5vw,1.65rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration:   .01ms !important;
+    transition-duration:  .01ms !important;
+  }
+}
+  </style>
+</head>
+<body>
+
+<!-- PROGRESS BAR -->
+<div id="progress" role="progressbar" aria-label="Kemajuan slide"></div>
+
+<!-- DOTS -->
+<div id="dots" aria-label="Navigasi slide">
+  <div class="dot active" onclick="goTo(0)" role="button" tabindex="0" aria-label="Slide 1"></div>
+  <div class="dot"        onclick="goTo(1)" role="button" tabindex="0" aria-label="Slide 2"></div>
+  <div class="dot"        onclick="goTo(2)" role="button" tabindex="0" aria-label="Slide 3"></div>
+  <div class="dot"        onclick="goTo(3)" role="button" tabindex="0" aria-label="Slide 4"></div>
+</div>
+
+<!-- SKIP -->
+<div id="skipHint">
+  <button class="btn btn-ghost" onclick="advanceSlide()" aria-label="Lewati slide ini">Lewati →</button>
+</div>
+
+<!-- BACKGROUND LAYERS (z-order: sky 1 → stars 2 → clouds 3 → ornaments 4) -->
+<div id="sky" aria-hidden="true"></div>
+<canvas id="starCanvas" aria-hidden="true"></canvas>
+<div class="cloud-layer" id="cloudLayer" aria-hidden="true"></div>
+<div class="ornament-layer" id="ornamentLayer" aria-hidden="true"></div>
+
+<!-- WISH POPUP -->
+<div id="wishPopup" role="dialog" aria-modal="true" aria-label="Harapan spesial">
+  <div class="wish-card">
+    <button class="wish-close" onclick="closeWish()" aria-label="Tutup">✕</button>
+    <h3 id="wishTitle"></h3>
+    <p  id="wishText"></p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDES
+════════════════════════════════════════════ -->
+<div id="slides" role="main">
+
+  <!-- S1: TEASER -->
+  <section class="slide active" id="s1" aria-label="Teaser pembuka">
+    <div class="glass" id="s1Card">
+      <span class="s1-emoji" id="s1Emoji">🤔</span>
+      <p class="s1-main" id="s1Main">
+        Hai, Ventanya!<br>
+        Hari ini hari apa ya?<br>
+        Kamu tau nggak? 😏
+      </p>
+      <p class="s1-sub" id="s1Sub">Ada sesuatu yang sangat spesial hari ini…</p>
+      <button class="btn btn-gold" onclick="advanceSlide()" id="s1Btn">
+        ✨&nbsp; Lihat Yuk!
+      </button>
+    </div>
+  </section>
+
+  <!-- S2: CALENDAR -->
+  <section class="slide" id="s2" aria-label="Kalender September 2026">
+    <div class="glass" id="s2Card">
+      <p class="s2-title" id="s2Title">Kira-kira hari ini hari apa ya…?</p>
+      <div class="cal-wrap" id="calWrap">
+        <div class="cal-header">
+          <span class="cal-month">September</span>
+          <span class="cal-year">2026</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S3: NAME REVEAL -->
+  <section class="slide" id="s3" aria-label="Nama ulang tahun">
+    <div class="glass" id="s3Card">
+      <p class="s3-eye" id="s3Eye">✦ &nbsp;Selamat Hari Istimewamu &nbsp;✦</p>
+      <div class="s3-name" id="s3Name">
+        Ulang Tahun<br>
+        Ventanya Cahyana<br>
+        Aliestyo Purniawan
+      </div>
+      <span class="s3-emoji" id="s3Emoji">🎉</span>
+      <p class="s3-sub" id="s3Sub">Hari yang paling ditunggu akhirnya tiba!</p>
+      <button class="btn btn-gold" onclick="advanceSlide()" id="s3Btn">
+        💖&nbsp; Lanjut ke Ucapan!
+      </button>
+    </div>
+  </section>
+
+  <!-- S4: FINAL GREETING -->
+  <section class="slide" id="s4" aria-label="Ucapan selamat ulang tahun">
+    <div class="glass" id="s4Card">
+
+      <div class="s4-hl" id="s4Hl">Selamat Ulang Tahun</div>
+      <div class="s4-nm" id="s4Nm">Ventanya Cahyana Aliestyo Purniawan</div>
+
+      <p class="s4-msg" id="s4Msg">
+        Semoga panjang umur, sukses selalu,<br>
+        dan bahagia terus ya! 💖<br><br>
+        Semoga semua impianmu tercapai,<br>
+        rezeki selalu lancar, dan senantiasa dikelilingi<br>
+        orang-orang yang mencintaimu. 🌟
+      </p>
+
+      <div class="divider"></div>
+
+      <!-- Interactive stars — FIX #2: event passed explicitly -->
+      <div class="star-field" aria-label="Klik bintang untuk harapan spesial" id="starField">
+        <button class="star-btn" onclick="showWish(event,0)" aria-label="Harapan 1">⭐</button>
+        <button class="star-btn" onclick="showWish(event,1)" aria-label="Harapan 2">🌟</button>
+        <button class="star-btn" onclick="showWish(event,2)" aria-label="Harapan 3">✨</button>
+        <button class="star-btn" onclick="showWish(event,3)" aria-label="Harapan 4">💫</button>
+        <button class="star-btn" onclick="showWish(event,4)" aria-label="Harapan 5">🌠</button>
+      </div>
+      <p class="star-hint">klik bintang untuk harapan spesial</p>
+
+      <!-- Interactive cakes -->
+      <div class="cake-row" id="cakeRow">
+        <button class="cake-btn" title="Kue ulang tahun!">🎂</button>
+        <button class="cake-btn" title="Balon perayaan!">🎈</button>
+        <button class="cake-btn" title="Hadiah spesial!">🎁</button>
+        <button class="cake-btn" title="Bunga indah!">🌸</button>
+        <button class="cake-btn" title="Pesta seru!">🎊</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Share -->
+      <div class="share-row" id="shareRow">
+        <a class="btn btn-wa"
+           href="https://wa.me/?text=Selamat%20Ulang%20Tahun%20Ventanya%20Cahyana%20Aliestyo%20Purniawan!%20%F0%9F%8E%82%E2%9C%A8%20Semoga%20panjang%20umur%20dan%20bahagia%20terus!"
+           target="_blank" rel="noopener" aria-label="Bagikan via WhatsApp">
+          💬&nbsp; WhatsApp
+        </a>
+        <a class="btn btn-tg"
+           href="https://t.me/share/url?url=&text=Selamat%20Ulang%20Tahun%20Ventanya%20Cahyana%20Aliestyo%20Purniawan!%20%F0%9F%8E%82%E2%9C%A8"
+           target="_blank" rel="noopener" aria-label="Bagikan via Telegram">
+          ✈️&nbsp; Telegram
+        </a>
+      </div>
+
+    </div>
+  </section>
+
+</div><!-- /slides -->
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ─── CONFIG ────────────────────────────────────────── */
+const NAME = 'Ventanya';
+
+const WISHES = [
+  { title:'⭐ Panjang Umur',    text:`Semoga ${NAME} selalu diberikan kesehatan, umur yang panjang, dan keberkahan di setiap langkah hidupnya!` },
+  { title:'🌟 Sukses Selalu',   text:`Semoga karir dan semua impian ${NAME} bersinar seterang bintang-bintang di langit malam ini!` },
+  { title:'✨ Kebahagiaan',     text:`Semoga setiap hari ${NAME} dipenuhi dengan tawa, kebahagiaan, dan momen indah yang tak terlupakan!` },
+  { title:'💫 Rezeki Lancar',   text:`Semoga rezeki ${NAME} selalu lancar, pintu-pintu kebaikan terbuka lebar, dan berkah selalu menghampiri!` },
+  { title:'🌠 Dicintai Selalu', text:`Semoga ${NAME} selalu dikelilingi orang-orang yang benar-benar mencintai dan mendukungnya. 💖` },
+];
+
+/* ─── STAR CANVAS  ──────────────────────────────────── */
+/* FIX #1: canvas is z-index 2 in CSS, sky is z-index 1  */
+const cvs = document.getElementById('starCanvas');
+const ctx = cvs.getContext('2d');
+let stars = [];
+
+function resizeCanvas() {
+  cvs.width  = window.innerWidth;
+  cvs.height = window.innerHeight;
+  buildStars();
+}
+
+function buildStars() {
+  const n = Math.min(240, Math.floor(cvs.width * cvs.height / 4800));
+  stars = Array.from({ length: n }, () => ({
+    x:      Math.random() * cvs.width,
+    y:      Math.random() * cvs.height * 0.8,
+    r:      Math.random() * 1.4 + 0.2,
+    phase:  Math.random() * Math.PI * 2,
+    speed:  Math.random() * 0.012 + 0.004,
+    bright: Math.random() < 0.1,
+  }));
+}
+
+function drawStars(t) {
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  for (const s of stars) {
+    const a = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(s.phase + t * s.speed));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(237,232,255,${a})`;
+    ctx.fill();
+    if (s.bright) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,168,75,${a * 0.16})`;
+      ctx.fill();
+    }
+  }
+}
+
+/* ─── CLOUDS ─────────────────────────────────────────── */
+/* FIX #3: animation uses 110vw so clouds truly off-screen */
+const cloudLayer = document.getElementById('cloudLayer');
+[
+  { w:350, h:70,  top:'10%', dur:62, del:0,   op:.12 },
+  { w:220, h:50,  top:'22%', dur:82, del:-30, op:.09 },
+  { w:420, h:85,  top:'40%', dur:105,del:-55, op:.11 },
+  { w:180, h:44,  top:'60%', dur:72, del:-20, op:.08 },
+  { w:300, h:65,  top:'74%', dur:95, del:-45, op:.10 },
+].forEach(c => {
+  const el = document.createElement('div');
+  el.className = 'cloud';
+  el.style.cssText =
+    `width:${c.w}px;height:${c.h}px;top:${c.top};` +
+    `animation-duration:${c.dur}s;animation-delay:${c.del}s;opacity:${c.op};`;
+  cloudLayer.appendChild(el);
+});
+
+/* ─── ORNAMENTS ─────────────────────────────────────── */
+const ornamentLayer = document.getElementById('ornamentLayer');
+[
+  { e:'🎈', l:'3%',  t:'76%', s:1.8, d:3.6, dl:0 },
+  { e:'🌸', l:'9%',  t:'63%', s:1.5, d:4.1, dl:-1.2 },
+  { e:'🎀', l:'87%', t:'71%', s:1.6, d:3.9, dl:-0.6 },
+  { e:'🎈', l:'93%', t:'59%', s:2.0, d:4.4, dl:-2.1 },
+  { e:'🌺', l:'16%', t:'83%', s:1.4, d:3.3, dl:-0.9 },
+  { e:'🎊', l:'79%', t:'81%', s:1.7, d:4.7, dl:-1.8 },
+  { e:'🌸', l:'71%', t:'66%', s:1.3, d:3.8, dl:-3.0 },
+  { e:'🎈', l:'50%', t:'87%', s:1.5, d:5.0, dl:-1.5 },
+].forEach(o => {
+  const el = document.createElement('div');
+  el.className = 'orb';
+  el.textContent = o.e;
+  el.style.cssText =
+    `left:${o.l};top:${o.t};font-size:${o.s}rem;` +
+    `animation-duration:${o.d}s;animation-delay:${o.dl}s;`;
+  ornamentLayer.appendChild(el);
+});
+
+/* ─── CALENDAR ──────────────────────────────────────── */
+(function buildCal() {
+  const grid = document.getElementById('calGrid');
+  // Day name headers
+  ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'cal-dn'; el.textContent = n;
+    grid.appendChild(el);
+  });
+  // Sep 2026: the 1st is a Tuesday → getDay() = 2
+  const firstDay = new Date(2026, 8, 1).getDay();
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-d empty';
+    grid.appendChild(el);
+  }
+  for (let d = 1; d <= 30; d++) {
+    const el = document.createElement('div');
+    if (d === 10) {
+      el.className = 'cal-d special';
+      el.setAttribute('aria-label', 'Ulang Tahun Ventanya! 🎂');
+      el.textContent = '10';
+      const badge = document.createElement('span');
+      badge.className = 'special-icon s-icon';
+      badge.textContent = '🎂';
+      badge.setAttribute('aria-hidden', 'true');
+      el.appendChild(badge);
+    } else {
+      el.className = 'cal-d';
+      el.textContent = d;
+    }
+    grid.appendChild(el);
+  }
+})();
+
+/* ─── PARALLAX ──────────────────────────────────────── */
+let mx = 0, my = 0;
+window.addEventListener('mousemove', e => {
+  mx = (e.clientX / window.innerWidth  - 0.5) * 22;
+  my = (e.clientY / window.innerHeight - 0.5) * 11;
+});
+if (typeof DeviceOrientationEvent !== 'undefined') {
+  window.addEventListener('deviceorientation', e => {
+    mx = (e.gamma || 0) * 0.42;
+    my = (e.beta  || 0) * 0.24;
+  }, { passive: true });
+}
+
+/* ─── SLIDE ENGINE ──────────────────────────────────── */
+const allSlides = Array.from(document.querySelectorAll('.slide'));
+const allDots   = Array.from(document.querySelectorAll('.dot'));
+const progBar   = document.getElementById('progress');
+const skipHint  = document.getElementById('skipHint');
+
+const DURATIONS = [5500, 6000, 6500, Infinity]; // ms; Infinity = stay on slide
+let current   = 0;
+let rafId     = null;
+let progStart = 0;
+
+function goTo(idx) {
+  if (idx === current || idx < 0 || idx >= allSlides.length) return;
+  const prev = current;
+  current = idx;
+
+  // Fade out old
+  gsap.to(allSlides[prev], {
+    opacity: 0, y: -18, duration: 0.55, ease: 'power2.inOut',
+    onComplete() { allSlides[prev].classList.remove('active'); allSlides[prev].style.y = ''; },
+  });
+
+  // Fade in new
+  allSlides[idx].classList.add('active');
+  gsap.fromTo(allSlides[idx],
+    { opacity: 0, y: 30 },
+    { opacity: 1, y: 0,  duration: 0.7, ease: 'power2.out' }
+  );
+
+  allDots.forEach((d, i) => d.classList.toggle('active', i === idx));
+  skipHint.style.visibility = idx >= allSlides.length - 1 ? 'hidden' : 'visible';
+
+  runAnim(idx);
+  startProgress(idx);
+}
+
+function advanceSlide() {
+  if (current < allSlides.length - 1) goTo(current + 1);
+}
+
+function startProgress(idx) {
+  cancelAnimationFrame(rafId);
+  progBar.style.width = '0%';
+  if (!isFinite(DURATIONS[idx])) return;
+  const dur = DURATIONS[idx];
+  progStart = performance.now();
+  (function tick(now) {
+    const pct = Math.min(100, ((now - progStart) / dur) * 100);
+    progBar.style.width = pct + '%';
+    if (pct < 100) rafId = requestAnimationFrame(tick);
+    else { progBar.style.width = '0%'; advanceSlide(); }
+  })(performance.now());
+}
+
+/* ─── GSAP ANIMATIONS ───────────────────────────────── */
+function runAnim(idx) {
+  [anim1, anim2, anim3, anim4][idx]?.();
+}
+
+function anim1() {
+  gsap.timeline({ defaults: { ease: 'power3.out' } })
+    .fromTo('#s1Card',  { opacity:0, y:50 },           { opacity:1, y:0, duration:.85 })
+    .fromTo('#s1Emoji', { scale:0, rotation:-30 },     { scale:1, rotation:0, duration:.6, ease:'back.out(2)' }, '-=.4')
+    .fromTo('#s1Main',  { opacity:0, y:25 },           { opacity:1, y:0, duration:.7 }, '-=.3')
+    .fromTo('#s1Sub',   { opacity:0 },                 { opacity:1, duration:.5 }, '-=.2')
+    .fromTo('#s1Btn',   { opacity:0, y:14 },           { opacity:1, y:0, duration:.45 }, '-=.1');
+}
+
+function anim2() {
+  gsap.set('.cal-d.special', { transformOrigin:'center center' }); // FIX #7
+  gsap.timeline({ defaults: { ease: 'power3.out' } })
+    .fromTo('#s2Card',       { opacity:0, y:50 },       { opacity:1, y:0, duration:.85 })
+    .fromTo('#s2Title',      { opacity:0, y:20 },       { opacity:1, y:0, duration:.6 }, '-=.3')
+    .fromTo('#calWrap',      { opacity:0, scale:.88 },  { opacity:1, scale:1, duration:.7 }, '-=.2')
+    .fromTo('.cal-d.special',{ scale:0,  opacity:0 },   { scale:1, opacity:1, duration:.9, ease:'elastic.out(1,.55)' }, '+=.45');
+}
+
+function anim3() {
+  gsap.timeline({ defaults: { ease: 'power3.out' } })
+    .fromTo('#s3Card',  { opacity:0, scale:.82 },      { opacity:1, scale:1, duration:.8, ease:'back.out(1.6)' })
+    .fromTo('#s3Eye',   { opacity:0, y:14 },           { opacity:1, y:0, duration:.5 }, '-=.3')
+    .fromTo('#s3Name',  { opacity:0, y:32, scale:.93 },{ opacity:1, y:0, scale:1, duration:.8 }, '-=.2')
+    .fromTo('#s3Emoji', { scale:0, rotation:25 },      { scale:1, rotation:0, duration:.65, ease:'elastic.out(1,.5)' }, '-=.15')
+    .fromTo('#s3Sub',   { opacity:0 },                 { opacity:1, duration:.45 }, '-=.1')
+    .to    ('#s3Btn',   { opacity:1, duration:.5 },    '+=.2');
+  setTimeout(fireworks, 750);
+}
+
+function anim4() {
+  gsap.timeline({ defaults: { ease: 'power3.out' } })
+    .fromTo('#s4Card',   { opacity:0, y:55 },  { opacity:1, y:0, duration:.9 })
+    .fromTo('#s4Hl',     { opacity:0, y:28 },  { opacity:1, y:0, duration:.65 }, '-=.35')
+    .fromTo('#s4Nm',     { opacity:0, y:16 },  { opacity:1, y:0, duration:.5 },  '-=.25')
+    .fromTo('#s4Msg',    { opacity:0, y:16 },  { opacity:1, y:0, duration:.55 }, '-=.2')
+    .fromTo('#starField',{ opacity:0, y:14 },  { opacity:1, y:0, duration:.4 },  '-=.1')
+    .fromTo('.star-hint',{ opacity:0 },        { opacity:1, duration:.35 }, '-=.05')
+    .fromTo('#cakeRow',  { opacity:0, y:14 },  { opacity:1, y:0, duration:.4 },  '-=.05')
+    .fromTo('#shareRow', { opacity:0, y:14 },  { opacity:1, y:0, duration:.4 },  '-=.05');
+  setTimeout(fireworks, 500);
+}
+
+/* ─── CONFETTI ──────────────────────────────────────── */
+function fireworks() {
+  const colors = ['#C8A84B','#F0D080','#EDE8FF','#9B7FE8','#6B3FBE','#ffffff'];
+  confetti({ particleCount:150, spread:80, origin:{ y:.5 }, colors, zIndex:350 });
+  setTimeout(() => confetti({ particleCount:85, angle:60,  spread:65, origin:{ x:.05, y:.65 }, colors, zIndex:350 }), 280);
+  setTimeout(() => confetti({ particleCount:85, angle:120, spread:65, origin:{ x:.95, y:.65 }, colors, zIndex:350 }), 480);
+}
+
+/* ─── WISH POPUP ─────────────────────────────────────── */
+/* FIX #2: ev is passed explicitly from onclick="showWish(event,i)" */
+function showWish(ev, idx) {
+  const w = WISHES[idx];
+  document.getElementById('wishTitle').textContent = w.title;
+  document.getElementById('wishText').textContent  = w.text;
+  document.getElementById('wishPopup').classList.add('open');
+  spawnGlitter(ev);
+}
+function closeWish() {
+  document.getElementById('wishPopup').classList.remove('open');
+}
+document.getElementById('wishPopup').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeWish();
+});
+
+/* ─── GLITTER ────────────────────────────────────────── */
+/* FIX #4: direction via --gx/--gy CSS vars → no transform conflict */
+const PALETTE = ['#C8A84B','#F0D080','#A06EFF','#ffffff','#7B3FBE'];
+function spawnGlitter(ev) {
+  const cx = ev?.clientX ?? window.innerWidth  / 2;
+  const cy = ev?.clientY ?? window.innerHeight / 2;
+  for (let i = 0; i < 14; i++) {
+    const g   = document.createElement('div');
+    g.className = 'glitter';
+    const sz  = 5 + Math.random() * 7;
+    const ang = Math.random() * Math.PI * 2;
+    const dst = 35 + Math.random() * 70;
+    g.style.cssText = [
+      `left:${cx - sz/2}px`,
+      `top:${cy - sz/2}px`,
+      `width:${sz}px`, `height:${sz}px`,
+      `background:${PALETTE[Math.floor(Math.random()*PALETTE.length)]}`,
+      `--gx:${(Math.cos(ang)*dst).toFixed(1)}px`,
+      `--gy:${(Math.sin(ang)*dst).toFixed(1)}px`,
+      `animation-delay:${(Math.random()*.15).toFixed(3)}s`,
+    ].join(';');
+    document.body.appendChild(g);
+    g.addEventListener('animationend', () => g.remove(), { once:true });
+  }
+}
+
+// Global click → glitter (skip interactive/nav elements)
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.closest('.btn') || t.closest('.star-btn') || t.closest('.cake-btn') ||
+      t.closest('#wishPopup') || t.closest('#dots') || t.closest('#skipHint')) return;
+  spawnGlitter(ev);
+});
+
+/* ─── TOUCH SWIPE ────────────────────────────────────── */
+let tx = null;
+document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive:true });
+document.addEventListener('touchend', e => {
+  if (tx === null) return;
+  const dx = e.changedTouches[0].clientX - tx;
+  if (Math.abs(dx) > 55) dx < 0 ? advanceSlide() : goTo(current - 1);
+  tx = null;
+}, { passive:true });
+
+// Keyboard nav
+document.addEventListener('keydown', e => {
+  if (e.key==='ArrowRight'||e.key===' ') { e.preventDefault(); advanceSlide(); }
+  if (e.key==='ArrowLeft')               { e.preventDefault(); goTo(current-1); }
+  if (e.key==='Escape') closeWish();
+});
+
+/* ─── RAF LOOP ───────────────────────────────────────── */
+let tSec = 0;
+function mainLoop(now) {
+  tSec = now * 0.001;
+  drawStars(tSec);
+  cloudLayer.style.transform    = `translate(${mx*.33}px,${my*.16}px)`;
+  ornamentLayer.style.transform = `translate(${mx*.62}px,${my*.36}px)`;
+  requestAnimationFrame(mainLoop);
+}
+requestAnimationFrame(mainLoop);
+
+/* ─── INIT ───────────────────────────────────────────── */
+window.addEventListener('resize', resizeCanvas, { passive:true });
+resizeCanvas();
+anim1();          // slide 1 entrance
+startProgress(0); // auto-advance
+</script>
+</body>
+</html>
